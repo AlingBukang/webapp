@@ -2,15 +2,35 @@ name: Integration Tests
 on:
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          push: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+
   smoke-test:
+    needs: build
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.42.1
     services:
       webapp:
-        image: node:20-slim
+        image: ghcr.io/${{ github.repository }}:${{ github.sha }}
         env:
           NODE_ENV: test
         ports:
@@ -19,7 +39,9 @@ jobs:
           - ${{ github.workspace }}:/app
         options: >-
           --name webapp
-          --entrypoint "sh -c 'cd /app && npm ci && npm run dev'"
+          --workdir /app
+          --entrypoint "sh -c 'npm ci && npm run dev'"
+
     steps:
       - uses: actions/checkout@v4
       
@@ -34,13 +56,17 @@ jobs:
         working-directory: test
         run: npm ci
       
+      - name: Wait for webapp
+        run: |
+          timeout 30s bash -c 'while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' localhost:3000)" != "200" ]]; do sleep 2; done' || false
+      
       - name: Run smoke tests
         working-directory: test
         run: npx playwright test --grep @smoke
         env:
-          PLAYWRIGHT_TEST_BASE_URL: http://webapp:3000
-        
-      - name: Upload smoke test results
+          PLAYWRIGHT_TEST_BASE_URL: http://localhost:3000
+      
+      - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -64,7 +90,9 @@ jobs:
           - ${{ github.workspace }}:/app
         options: >-
           --name webapp
-          --entrypoint "sh -c 'cd /app && npm ci && npm run dev'"
+          --workdir /app
+          --entrypoint "sh -c 'npm ci && npm run dev'"
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,13 +109,17 @@ jobs:
         working-directory: test
         run: npm ci
       
+      - name: Wait for webapp
+        run: |
+          timeout 30s bash -c 'while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' localhost:3000)" != "200" ]]; do sleep 2; done' || false
+      
       - name: Run full test suite
         working-directory: test
         run: npx playwright test
         env:
-          PLAYWRIGHT_TEST_BASE_URL: http://webapp:3000
-        
-      - name: Upload full test results
+          PLAYWRIGHT_TEST_BASE_URL: http://localhost:3000
+      
+      - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
