@@ -1,0 +1,95 @@
+name: Integration Tests
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.42.1
+    services:
+      webapp:
+        image: node:20-slim
+        env:
+          NODE_ENV: test
+        ports:
+          - 3000:3000
+        volumes:
+          - ${{ github.workspace }}:/app
+        options: >-
+          --name webapp
+          --entrypoint "sh -c 'cd /app && npm ci && npm run dev'"
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Checkout test repo
+        uses: actions/checkout@v4
+        with:
+          repository: your-username/test-repo-name
+          path: test
+          token: ${{ secrets.GH_PAT }}
+      
+      - name: Install test dependencies
+        working-directory: test
+        run: npm ci
+      
+      - name: Run smoke tests
+        working-directory: test
+        run: npx playwright test --grep @smoke
+        env:
+          PLAYWRIGHT_TEST_BASE_URL: http://webapp:3000
+        
+      - name: Upload smoke test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-report
+          path: test/playwright-report/
+
+  full-test:
+    needs: smoke-test
+    if: success()
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.42.1
+    services:
+      webapp:
+        image: node:20-slim
+        env:
+          NODE_ENV: test
+        ports:
+          - 3000:3000
+        volumes:
+          - ${{ github.workspace }}:/app
+        options: >-
+          --name webapp
+          --entrypoint "sh -c 'cd /app && npm ci && npm run dev'"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      
+      - name: Checkout test repo
+        uses: actions/checkout@v4
+        with:
+          repository: your-username/test-repo-name
+          path: test
+          token: ${{ secrets.GH_PAT }}
+      
+      - name: Install test dependencies
+        working-directory: test
+        run: npm ci
+      
+      - name: Run full test suite
+        working-directory: test
+        run: npx playwright test
+        env:
+          PLAYWRIGHT_TEST_BASE_URL: http://webapp:3000
+        
+      - name: Upload full test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-test-report
+          path: test/playwright-report/ 
