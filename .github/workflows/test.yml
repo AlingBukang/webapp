@@ -26,7 +26,7 @@ jobs:
       - name: Checkout test repo
         uses: actions/checkout@v4
         with:
-          repository: your-username/test-repo-name
+          repository: AlingBukang/webapp-e2e-tests
           path: test
           token: ${{ secrets.GH_PAT }}
       
@@ -73,7 +73,7 @@ jobs:
       - name: Checkout test repo
         uses: actions/checkout@v4
         with:
-          repository: your-username/test-repo-name
+          repository: AlingBukang/webapp-e2e-tests
           path: test
           token: ${{ secrets.GH_PAT }}
       
