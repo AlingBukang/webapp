@@ -14,6 +14,11 @@ The app listens on port `3000` and is available to tests at `http://localhost:30
 Health check
 - Ready/health endpoint: `GET /` (update if your app uses a different path)
 
+Sample API endpoints
+- `GET /api/health` returns backend status and uptime.
+- `GET /api/tasks` returns the current task list.
+- `POST /api/tasks` accepts `{ "name": "Task name" }` and returns the created task.
+
 ## Minimal folder structure
 ```
 webapp/
